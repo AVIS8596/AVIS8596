@@ -1,0 +1,24 @@
+# AI 中转站 —— 前端（独立部署）
+services:
+  web:
+    build:
+      context: .
+      args:
+        NEW_API_REF: ${NEW_API_REF:-v0.13.2}
+        NEW_API_COMMIT: ${NEW_API_COMMIT:-bee339d279ccecbf8c8a89e14ddbbd902f78bd5d}
+    image: ai-gateway-web:${NEW_API_REF:-v0.13.2}
+    container_name: ai-gateway-web
+    restart: always
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+    environment:
+      # 同一台服务器：http://new-api:3000（走 docker 网络）
+      # 后端在另一台服务器：http://<后端IP>:3000
+      - BACKEND_UPSTREAM=${BACKEND_UPSTREAM:-http://new-api:3000}
+    networks:
+      - ai-gateway-net
+
+networks:
+  ai-gateway-net:
+    name: ai-gateway-net
+    external: ${FRONTEND_EXTERNAL_NET:-true}

@@ -1,0 +1,71 @@
+# AI 中转站 —— 后端（new-api 网关 + PostgreSQL + Redis）
+# 只负责 API 转发、计费、渠道管理；页面由 ../frontend 单独提供。
+services:
+  new-api:
+    image: calciumion/new-api:${NEW_API_VERSION:-v0.13.2}
+    container_name: new-api
+    restart: always
+    command: --log-dir /app/logs
+    ports:
+      # 默认只监听本机，外部流量统一走前端 nginx；
+      # 若前端部署在另一台服务器，把 BACKEND_BIND 改为 0.0.0.0 并在防火墙只放行前端服务器 IP。
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-3000}:3000"
+    volumes:
+      - ./data:/data
+      - ./logs:/app/logs
+    environment:
+      - SQL_DSN=postgresql://newapi:${POSTGRES_PASSWORD:?请在 .env 中设置 POSTGRES_PASSWORD}@postgres:5432/new-api
+      - REDIS_CONN_STRING=redis://:${REDIS_PASSWORD:?请在 .env 中设置 REDIS_PASSWORD}@redis:6379
+      - SESSION_SECRET=${SESSION_SECRET:?请在 .env 中设置 SESSION_SECRET}
+      - TZ=${TZ:-Asia/Shanghai}
+      - ERROR_LOG_ENABLED=true
+      - BATCH_UPDATE_ENABLED=true
+      - NODE_NAME=new-api-node-1
+      - STREAMING_TIMEOUT=${STREAMING_TIMEOUT:-300}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - ai-gateway-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/api/status | grep -o '\"success\":\\s*true' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  redis:
+    image: redis:7-alpine
+    container_name: new-api-redis
+    restart: always
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
+    networks:
+      - ai-gateway-net
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: new-api-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: newapi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: new-api
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - ai-gateway-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U newapi -d new-api"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  pg_data:
+
+networks:
+  # 前端容器在同一台服务器时通过这个网络访问 new-api:3000
+  ai-gateway-net:
+    name: ai-gateway-net
