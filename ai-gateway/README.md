@@ -24,7 +24,7 @@
 
 ## 部署（同一台服务器，最常见）
 
-服务器要求：Linux（Ubuntu 20.04+/Debian 11+/CentOS 8+），**2GB 以上内存**（前端首次构建需要），开放 80 端口。
+服务器要求：Linux（Ubuntu 20.04+/Debian 11+/CentOS 8+），1GB 以上内存（运行时约占 400~600MB），5GB 以上剩余磁盘，开放 80 端口。
 
 ```bash
 git clone -b claude/focused-keller-yb51xr https://github.com/avis8596/avis8596.git
@@ -34,7 +34,7 @@ git clone -b claude/focused-keller-yb51xr https://github.com/avis8596/avis8596.g
 cd avis8596/ai-gateway && sudo ./install.sh
 ```
 
-脚本会：安装 Docker（若没有）→ 生成随机数据库/Redis/Session 密码到 `backend/.env` → 启动后端 → 构建并启动前端，最后打印访问地址。
+脚本会：检查内存/磁盘（内存不足 2GB 时自动加 2GB swap）→ 安装 Docker（若没有）→ 端口 80/3000 被已有程序占用时自动换端口 → 生成随机数据库/Redis/Session 密码到 `backend/.env` → 启动后端 → 构建并启动前端，最后打印访问地址。不会停止或改动服务器上已有的其他程序。
 
 部署后：
 

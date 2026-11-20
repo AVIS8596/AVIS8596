@@ -3,15 +3,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if [ ! -f .env ]; then
-  cp .env.example .env
-  for k in POSTGRES_PASSWORD REDIS_PASSWORD SESSION_SECRET; do
-    v=$(openssl rand -hex 24)
-    sed -i "s|^$k=.*|$k=$v|" .env
-  done
-  chmod 600 .env
-  echo "已生成 backend/.env（含随机密码，请妥善备份）"
-fi
+[ -f .env ] || { cp .env.example .env; chmod 600 .env; }
+# 仍是占位值的密码自动替换为随机值（已有的不会改动）
+for k in POSTGRES_PASSWORD REDIS_PASSWORD SESSION_SECRET; do
+  if grep -q "^$k=change-me$" .env; then
+    sed -i "s|^$k=.*|$k=$(openssl rand -hex 24)|" .env
+    echo "已为 $k 生成随机值（保存在 backend/.env，请妥善备份）"
+  fi
+done
 
 # 拉取失败（如网络问题）时继续使用本地已有镜像
 docker compose pull --ignore-pull-failures || true
